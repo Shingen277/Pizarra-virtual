@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hollow Draw - HTML Puro con Figuras Modificables</title>
+    <title>Hollow Draw</title>
     <style>
         body {
             margin: 0;
@@ -30,13 +30,13 @@
             color: white;
             cursor: pointer;
             font-size: 0.875rem;
-            white-space: nowrap; /* Evita que el texto se rompa en varias líneas */
+            white-space: nowrap;
         }
         .toolbar button:hover:not(:disabled) {
             background-color: #4a5568;
         }
         .toolbar button.active {
-            background-color: #8b5cf6; /* Color para el botón activo */
+            background-color: #8b5cf6;
             border-color: #a78bfa;
         }
         .toolbar button:disabled {
@@ -60,11 +60,11 @@
             border-radius: 0.5rem;
             overflow: hidden;
             box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-            background-color: white; /* Canvas background */
+            background-color: white;
         }
         canvas {
             display: block;
-            touch-action: none; /* Prevent default touch actions like scrolling */
+            touch-action: none;
         }
         h1 {
             color: white;
@@ -82,8 +82,6 @@
             color: white;
             font-size: 0.875rem;
         }
-
-        /* Estilos para el menú desplegable de formas */
         .dropdown {
             position: relative;
             display: inline-block;
@@ -98,7 +96,7 @@
             border-radius: 0.25rem;
             border: 1px solid #4a5568;
             padding: 0.5rem;
-            top: 100%; /* Posicionar debajo del botón */
+            top: 100%;
             left: 0;
             margin-top: 0.25rem;
         }
@@ -185,16 +183,15 @@
         const saveBtn = document.getElementById('saveBtn');
 
         let isDrawing = false;
-        let currentTool = 'pencil'; // 'pencil', 'eraser', 'rectangle', 'circle', 'line', 'triangle', 'pentagon', 'hexagon'
+        let currentTool = 'pencil';
         let currentColor = '#000000';
         let lineWidth = 5;
-        let filled = false; // Para formas rellenas
+        let filled = false;
 
         let drawingHistory = [];
         let historyIndex = -1;
-        let startPoint = null; // Para el inicio de las formas
+        let startPoint = null;
 
-        // --- Funciones de Utilidad ---
         function getCoordinates(e) {
             const rect = canvas.getBoundingClientRect();
             if (e.touches && e.touches.length > 0) {
@@ -208,7 +205,7 @@
                     y: e.clientY - rect.top
                 };
             }
-            return { x: 0, y: 0 }; // Fallback
+            return { x: 0, y: 0 };
         }
 
         function redrawCanvas() {
@@ -219,7 +216,7 @@
                 if (!action) continue;
 
                 ctx.strokeStyle = action.color;
-                ctx.fillStyle = action.color; // Para formas rellenas
+                ctx.fillStyle = action.color;
                 ctx.lineWidth = action.lineWidth;
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
@@ -287,11 +284,11 @@
                 Math.pow(endPoint.x - center.x, 2) + 
                 Math.pow(endPoint.y - center.y, 2)
             );
-            const angleOffset = Math.atan2(endPoint.y - center.y, endPoint.x - center.x); // Ángulo para rotación
+            const angleOffset = Math.atan2(endPoint.y - center.y, endPoint.x - center.x);
 
             context.beginPath();
             for (let i = 0; i < sides; i++) {
-                const angle = (i * 2 * Math.PI / sides) + angleOffset; // Añadir offset para rotación
+                const angle = (i * 2 * Math.PI / sides) + angleOffset;
                 const x = center.x + radius * Math.cos(angle);
                 const y = center.y + radius * Math.sin(angle);
                 
@@ -323,7 +320,6 @@
         }
 
         function updateToolButtons() {
-            // Remover 'active' de todos los botones de herramienta
             document.querySelectorAll('.toolbar button').forEach(btn => {
                 btn.classList.remove('active');
             });
@@ -331,7 +327,6 @@
                 btn.classList.remove('active');
             });
 
-            // Añadir 'active' al botón de la herramienta actual
             if (currentTool === 'pencil') pencilBtn.classList.add('active');
             else if (currentTool === 'eraser') eraserBtn.classList.add('active');
             else if (['rectangle', 'circle', 'line', 'triangle', 'pentagon', 'hexagon'].includes(currentTool)) {
@@ -341,7 +336,6 @@
             }
         }
 
-        // --- Event Handlers ---
         function startDrawing(e) {
             e.preventDefault();
             isDrawing = true;
@@ -371,7 +365,6 @@
                     drawingHistory[historyIndex].points.push(coords);
                 }
 
-                // Dibujar el último segmento para una mejor performance
                 ctx.strokeStyle = currentTool === 'eraser' ? '#ffffff' : currentColor;
                 ctx.lineWidth = currentTool === 'eraser' ? 20 : lineWidth;
                 ctx.lineCap = 'round';
@@ -385,7 +378,6 @@
                     ctx.stroke();
                 }
             } else if (startPoint && ['rectangle', 'circle', 'line', 'triangle', 'pentagon', 'hexagon'].includes(currentTool)) {
-                // Para formas, redibujar todo el canvas y luego la vista previa
                 redrawCanvas();
                 ctx.strokeStyle = currentColor;
                 ctx.fillStyle = currentColor;
@@ -438,7 +430,7 @@
             isDrawing = false;
             
             if (startPoint && ['rectangle', 'circle', 'line', 'triangle', 'pentagon', 'hexagon'].includes(currentTool)) {
-                const endPoint = getCoordinates(e); // Obtener el punto final real
+                const endPoint = getCoordinates(e);
                 
                 const newAction = {
                     tool: 'shape',
@@ -453,15 +445,15 @@
                     fill: filled
                 };
                 addToHistory(newAction);
-                startPoint = null; // Resetear el punto de inicio
-                redrawCanvas(); // Redibujar todo para que la forma quede permanente
+                startPoint = null;
+                redrawCanvas();
             }
             updateUndoRedoButtons();
         }
 
         function clearCanvas() {
             addToHistory({ tool: 'clear', color: '#ffffff', lineWidth: 0, points: [] });
-            redrawCanvas(); // Redibujar para reflejar el canvas limpio
+            redrawCanvas();
         }
 
         function undo() {
@@ -484,18 +476,16 @@
             link.click();
         }
 
-        // --- Inicialización ---
         function resizeCanvas() {
             const container = canvas.parentElement;
             canvas.width = container.clientWidth;
             canvas.height = container.clientHeight;
-            redrawCanvas(); // Redibujar el contenido al cambiar el tamaño
+            redrawCanvas();
         }
 
         window.addEventListener('resize', resizeCanvas);
-        resizeCanvas(); // Llamar al inicio para establecer el tamaño inicial
+        resizeCanvas();
 
-        // --- Listeners de Herramientas y Controles ---
         pencilBtn.addEventListener('click', () => {
             currentTool = 'pencil';
             shapesDropdown.classList.remove('show');
@@ -509,7 +499,7 @@
         });
 
         shapesBtn.addEventListener('click', (e) => {
-            e.stopPropagation(); // Evitar que el clic se propague y cierre el dropdown
+            e.stopPropagation();
             shapesDropdown.classList.toggle('show');
             updateToolButtons();
         });
@@ -538,26 +528,23 @@
         redoBtn.addEventListener('click', redo);
         clearBtn.addEventListener('click', clearCanvas);
         saveBtn.addEventListener('click', saveAsImage);
-
-        // Cerrar el dropdown si se hace clic fuera
         document.addEventListener('click', (e) => {
             if (!shapesDropdown.contains(e.target) && e.target !== shapesBtn) {
                 shapesDropdown.classList.remove('show');
             }
         });
-
-        // --- Listeners del Canvas ---
+        
         canvas.addEventListener('mousedown', startDrawing);
         canvas.addEventListener('mousemove', draw);
         canvas.addEventListener('mouseup', stopDrawing);
-        canvas.addEventListener('mouseleave', stopDrawing); // Detener dibujo si el ratón sale del canvas
+        canvas.addEventListener('mouseleave', stopDrawing);
 
         canvas.addEventListener('touchstart', startDrawing);
         canvas.addEventListener('touchmove', draw);
         canvas.addEventListener('touchend', stopDrawing);
 
-        updateUndoRedoButtons(); // Estado inicial de los botones
-        updateToolButtons(); // Estado inicial de los botones de herramienta
+        updateUndoRedoButtons();
+        updateToolButtons();
     </script>
 </body>
 </html>

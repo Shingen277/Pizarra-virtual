@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hollow Draw - HTML Puro con Figuras Modificables</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: sans-serif;
+            background: linear-gradient(to bottom right, #1a202c, #4a0e4e, #1a202c);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 1rem;
+        }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            align-items: center;
+        }
+        .toolbar button, .toolbar input[type="color"], .toolbar input[type="range"] {
+            padding: 0.5rem 1rem;
+            border: 1px solid #4a5568;
+            border-radius: 0.25rem;
+            background-color: #2d3748;
+            color: white;
+            cursor: pointer;
+            font-size: 0.875rem;
+            white-space: nowrap; /* Evita que el texto se rompa en varias líneas */
+        }
+        .toolbar button:hover:not(:disabled) {
+            background-color: #4a5568;
+        }
+        .toolbar button.active {
+            background-color: #8b5cf6; /* Color para el botón activo */
+            border-color: #a78bfa;
+        }
+        .toolbar button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .toolbar input[type="color"] {
+            width: 2.5rem;
+            height: 2.5rem;
+            padding: 0;
+            border: none;
+            background: none;
+        }
+        .toolbar input[type="range"] {
+            width: 5rem;
+            accent-color: #8b5cf6;
+        }
+        .canvas-container {
+            flex: 1;
+            border: 2px solid #4a5568;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            background-color: white; /* Canvas background */
+        }
+        canvas {
+            display: block;
+            touch-action: none; /* Prevent default touch actions like scrolling */
+        }
+        h1 {
+            color: white;
+            font-size: 1.25rem;
+            font-weight: bold;
+            margin-right: 1rem;
+        }
+        .logo {
+            width: 2rem;
+            height: 2rem;
+            margin-right: 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .label {
+            color: white;
+            font-size: 0.875rem;
+        }
+
+        /* Estilos para el menú desplegable de formas */
+        .dropdown {
+            position: relative;
+            display: inline-block;
+        }
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            background-color: #2d3748;
+            min-width: 160px;
+            box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+            z-index: 1;
+            border-radius: 0.25rem;
+            border: 1px solid #4a5568;
+            padding: 0.5rem;
+            top: 100%; /* Posicionar debajo del botón */
+            left: 0;
+            margin-top: 0.25rem;
+        }
+        .dropdown-content.show {
+            display: block;
+        }
+        .dropdown-content .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+        }
+        .dropdown-content label {
+            display: flex;
+            align-items: center;
+            color: white;
+            font-size: 0.75rem;
+            margin-top: 0.5rem;
+        }
+        .dropdown-content input[type="checkbox"] {
+            margin-right: 0.25rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <div style="display: flex; align-items: center;">
+            <img 
+                src="OIP.jpg" 
+                alt="Hollow Knight style icon" 
+                class="logo"
+            />
+            <h1>Hollow Draw</h1>
+        </div>
+        <button id="pencilBtn" class="active">Lápiz</button>
+        <button id="eraserBtn">Borrador</button>
+        
+        <div class="dropdown">
+            <button id="shapesBtn">Formas</button>
+            <div id="shapesDropdown" class="dropdown-content">
+                <div class="grid">
+                    <button class="shape-tool" data-shape="rectangle">▭</button>
+                    <button class="shape-tool" data-shape="circle">○</button>
+                    <button class="shape-tool" data-shape="line">─</button>
+                    <button class="shape-tool" data-shape="triangle">△</button>
+                    <button class="shape-tool" data-shape="pentagon">⬟</button>
+                    <button class="shape-tool" data-shape="hexagon">⬢</button>
+                </div>
+                <label>
+                    <input type="checkbox" id="filledCheckbox">
+                    Relleno
+                </label>
+            </div>
+        </div>
+
+        <input type="color" id="colorPicker" value="#000000" title="Seleccionar color">
+        
+        <label for="lineWidthRange" class="label">Grosor:</label>
+        <input type="range" id="lineWidthRange" min="1" max="20" value="5">
+        
+        <button id="undoBtn" disabled title="Deshacer última acción">↶</button>
+        <button id="redoBtn" disabled title="Rehacer acción">↷</button>
+        <button id="clearBtn" style="background-color: #c53030; border-color: #e53e3e;" title="Limpiar todo el lienzo">✕</button>
+        <button id="saveBtn" style="background-color: #8b5cf6; border-color: #a78bfa;" title="Guardar dibujo como imagen">💾</button>
+    </div>
+    
+    <div class="canvas-container">
+        <canvas id="drawingCanvas"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const pencilBtn = document.getElementById('pencilBtn');
+        const eraserBtn = document.getElementById('eraserBtn');
+        const shapesBtn = document.getElementById('shapesBtn');
+        const shapesDropdown = document.getElementById('shapesDropdown');
+        const filledCheckbox = document.getElementById('filledCheckbox');
+        const colorPicker = document.getElementById('colorPicker');
+        const lineWidthRange = document.getElementById('lineWidthRange');
+        const undoBtn = document.getElementById('undoBtn');
+        const redoBtn = document.getElementById('redoBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const saveBtn = document.getElementById('saveBtn');
+
+        let isDrawing = false;
+        let currentTool = 'pencil'; // 'pencil', 'eraser', 'rectangle', 'circle', 'line', 'triangle', 'pentagon', 'hexagon'
+        let currentColor = '#000000';
+        let lineWidth = 5;
+        let filled = false; // Para formas rellenas
+
+        let drawingHistory = [];
+        let historyIndex = -1;
+        let startPoint = null; // Para el inicio de las formas
+
+        // --- Funciones de Utilidad ---
+        function getCoordinates(e) {
+            const rect = canvas.getBoundingClientRect();
+            if (e.touches && e.touches.length > 0) {
+                return {
+                    x: e.touches[0].clientX - rect.left,
+                    y: e.touches[0].clientY - rect.top
+                };
+            } else if (e.clientX !== undefined) {
+                return {
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top
+                };
+            }
+            return { x: 0, y: 0 }; // Fallback
+        }
+
+        function redrawCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = 0; i <= historyIndex; i++) {
+                const action = drawingHistory[i];
+                if (!action) continue;
+
+                ctx.strokeStyle = action.color;
+                ctx.fillStyle = action.color; // Para formas rellenas
+                ctx.lineWidth = action.lineWidth;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                if (action.tool === 'clear') {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                } else if (action.tool === 'pencil' || action.tool === 'eraser') {
+                    if (!action.points || action.points.length < 2) continue;
+
+                    ctx.beginPath();
+                    ctx.moveTo(action.points[0].x, action.points[0].y);
+                    for (let j = 1; j < action.points.length; j++) {
+                        ctx.lineTo(action.points[j].x, action.points[j].y);
+                    }
+                    ctx.stroke();
+                } else if (action.tool === 'shape' && action.shape && action.startPoint && action.endPoint) {
+                    ctx.beginPath();
+                    switch (action.shape) {
+                        case 'rectangle':
+                            const rectX = Math.min(action.startPoint.x, action.endPoint.x);
+                            const rectY = Math.min(action.startPoint.y, action.endPoint.y);
+                            const rectWidth = Math.abs(action.endPoint.x - action.startPoint.x);
+                            const rectHeight = Math.abs(action.endPoint.y - action.startPoint.y);
+                            if (action.fill) {
+                                ctx.fillRect(rectX, rectY, rectWidth, rectHeight);
+                            } else {
+                                ctx.strokeRect(rectX, rectY, rectWidth, rectHeight);
+                            }
+                            break;
+                        case 'circle':
+                            const centerX = action.startPoint.x;
+                            const centerY = action.startPoint.y;
+                            const radius = Math.sqrt(
+                                Math.pow(action.endPoint.x - centerX, 2) + 
+                                Math.pow(action.endPoint.y - centerY, 2)
+                            );
+                            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                            if (action.fill) {
+                                ctx.fill();
+                            } else {
+                                ctx.stroke();
+                            }
+                            break;
+                        case 'line':
+                            ctx.moveTo(action.startPoint.x, action.startPoint.y);
+                            ctx.lineTo(action.endPoint.x, action.endPoint.y);
+                            ctx.stroke();
+                            break;
+                        case 'triangle':
+                        case 'pentagon':
+                        case 'hexagon':
+                            if (action.startPoint && action.endPoint && action.sides) {
+                                drawPolygon(ctx, action.startPoint, action.endPoint, action.sides, action.fill || false);
+                            }
+                            break;
+                    }
+                }
+            }
+            updateUndoRedoButtons();
+            updateToolButtons();
+        }
+
+        function drawPolygon(context, center, endPoint, sides, fill) {
+            const radius = Math.sqrt(
+                Math.pow(endPoint.x - center.x, 2) + 
+                Math.pow(endPoint.y - center.y, 2)
+            );
+            const angleOffset = Math.atan2(endPoint.y - center.y, endPoint.x - center.x); // Ángulo para rotación
+
+            context.beginPath();
+            for (let i = 0; i < sides; i++) {
+                const angle = (i * 2 * Math.PI / sides) + angleOffset; // Añadir offset para rotación
+                const x = center.x + radius * Math.cos(angle);
+                const y = center.y + radius * Math.sin(angle);
+                
+                if (i === 0) {
+                    context.moveTo(x, y);
+                } else {
+                    context.lineTo(x, y);
+                }
+            }
+            context.closePath();
+            
+            if (fill) {
+                context.fill();
+            } else {
+                context.stroke();
+            }
+        }
+
+        function addToHistory(action) {
+            drawingHistory = drawingHistory.slice(0, historyIndex + 1);
+            drawingHistory.push(action);
+            historyIndex = drawingHistory.length - 1;
+            updateUndoRedoButtons();
+        }
+
+        function updateUndoRedoButtons() {
+            undoBtn.disabled = historyIndex <= 0;
+            redoBtn.disabled = historyIndex >= drawingHistory.length - 1;
+        }
+
+        function updateToolButtons() {
+            // Remover 'active' de todos los botones de herramienta
+            document.querySelectorAll('.toolbar button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelectorAll('.shape-tool').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Añadir 'active' al botón de la herramienta actual
+            if (currentTool === 'pencil') pencilBtn.classList.add('active');
+            else if (currentTool === 'eraser') eraserBtn.classList.add('active');
+            else if (['rectangle', 'circle', 'line', 'triangle', 'pentagon', 'hexagon'].includes(currentTool)) {
+                shapesBtn.classList.add('active');
+                const activeShapeBtn = document.querySelector(`.shape-tool[data-shape="${currentTool}"]`);
+                if (activeShapeBtn) activeShapeBtn.classList.add('active');
+            }
+        }
+
+        // --- Event Handlers ---
+        function startDrawing(e) {
+            e.preventDefault();
+            isDrawing = true;
+            const coords = getCoordinates(e);
+
+            if (['pencil', 'eraser'].includes(currentTool)) {
+                const newAction = {
+                    tool: currentTool,
+                    color: currentTool === 'eraser' ? '#ffffff' : currentColor,
+                    lineWidth: currentTool === 'eraser' ? 20 : lineWidth,
+                    points: [coords]
+                };
+                addToHistory(newAction);
+            } else if (['rectangle', 'circle', 'line', 'triangle', 'pentagon', 'hexagon'].includes(currentTool)) {
+                startPoint = coords;
+            }
+        }
+
+        function draw(e) {
+            e.preventDefault();
+            if (!isDrawing) return;
+
+            const coords = getCoordinates(e);
+            
+            if (['pencil', 'eraser'].includes(currentTool)) {
+                if (drawingHistory[historyIndex] && drawingHistory[historyIndex].points) {
+                    drawingHistory[historyIndex].points.push(coords);
+                }
+
+                // Dibujar el último segmento para una mejor performance
+                ctx.strokeStyle = currentTool === 'eraser' ? '#ffffff' : currentColor;
+                ctx.lineWidth = currentTool === 'eraser' ? 20 : lineWidth;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                
+                const points = drawingHistory[historyIndex].points;
+                if (points.length >= 2) {
+                    ctx.beginPath();
+                    ctx.moveTo(points[points.length - 2].x, points[points.length - 2].y);
+                    ctx.lineTo(points[points.length - 1].x, points[points.length - 1].y);
+                    ctx.stroke();
+                }
+            } else if (startPoint && ['rectangle', 'circle', 'line', 'triangle', 'pentagon', 'hexagon'].includes(currentTool)) {
+                // Para formas, redibujar todo el canvas y luego la vista previa
+                redrawCanvas();
+                ctx.strokeStyle = currentColor;
+                ctx.fillStyle = currentColor;
+                ctx.lineWidth = lineWidth;
+                ctx.beginPath();
+
+                switch (currentTool) {
+                    case 'rectangle':
+                        const rectX = Math.min(startPoint.x, coords.x);
+                        const rectY = Math.min(startPoint.y, coords.y);
+                        const rectWidth = Math.abs(coords.x - startPoint.x);
+                        const rectHeight = Math.abs(coords.y - startPoint.y);
+                        if (filled) {
+                            ctx.fillRect(rectX, rectY, rectWidth, rectHeight);
+                        } else {
+                            ctx.strokeRect(rectX, rectY, rectWidth, rectHeight);
+                        }
+                        break;
+                    case 'circle':
+                        const centerX = startPoint.x;
+                        const centerY = startPoint.y;
+                        const radius = Math.sqrt(
+                            Math.pow(coords.x - centerX, 2) + 
+                            Math.pow(coords.y - centerY, 2)
+                        );
+                        ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                        if (filled) {
+                            ctx.fill();
+                        } else {
+                            ctx.stroke();
+                        }
+                        break;
+                    case 'line':
+                        ctx.moveTo(startPoint.x, startPoint.y);
+                        ctx.lineTo(coords.x, coords.y);
+                        ctx.stroke();
+                        break;
+                    case 'triangle':
+                    case 'pentagon':
+                    case 'hexagon':
+                        const sides = currentTool === 'triangle' ? 3 : 
+                                      currentTool === 'pentagon' ? 5 : 6;
+                        drawPolygon(ctx, startPoint, coords, sides, filled);
+                        break;
+                }
+            }
+        }
+
+        function stopDrawing(e) {
+            isDrawing = false;
+            
+            if (startPoint && ['rectangle', 'circle', 'line', 'triangle', 'pentagon', 'hexagon'].includes(currentTool)) {
+                const endPoint = getCoordinates(e); // Obtener el punto final real
+                
+                const newAction = {
+                    tool: 'shape',
+                    color: currentColor,
+                    lineWidth: lineWidth,
+                    shape: currentTool,
+                    startPoint: startPoint,
+                    endPoint: endPoint,
+                    sides: currentTool === 'triangle' ? 3 : 
+                           currentTool === 'pentagon' ? 5 : 
+                           currentTool === 'hexagon' ? 6 : undefined,
+                    fill: filled
+                };
+                addToHistory(newAction);
+                startPoint = null; // Resetear el punto de inicio
+                redrawCanvas(); // Redibujar todo para que la forma quede permanente
+            }
+            updateUndoRedoButtons();
+        }
+
+        function clearCanvas() {
+            addToHistory({ tool: 'clear', color: '#ffffff', lineWidth: 0, points: [] });
+            redrawCanvas(); // Redibujar para reflejar el canvas limpio
+        }
+
+        function undo() {
+            if (historyIndex <= 0) return;
+            historyIndex--;
+            redrawCanvas();
+        }
+
+        function redo() {
+            if (historyIndex >= drawingHistory.length - 1) return;
+            historyIndex++;
+            redrawCanvas();
+        }
+
+        function saveAsImage() {
+            const image = canvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.download = 'mi-dibujo.png';
+            link.href = image;
+            link.click();
+        }
+
+        // --- Inicialización ---
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            redrawCanvas(); // Redibujar el contenido al cambiar el tamaño
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas(); // Llamar al inicio para establecer el tamaño inicial
+
+        // --- Listeners de Herramientas y Controles ---
+        pencilBtn.addEventListener('click', () => {
+            currentTool = 'pencil';
+            shapesDropdown.classList.remove('show');
+            updateToolButtons();
+        });
+
+        eraserBtn.addEventListener('click', () => {
+            currentTool = 'eraser';
+            shapesDropdown.classList.remove('show');
+            updateToolButtons();
+        });
+
+        shapesBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); // Evitar que el clic se propague y cierre el dropdown
+            shapesDropdown.classList.toggle('show');
+            updateToolButtons();
+        });
+
+        document.querySelectorAll('.shape-tool').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                currentTool = e.target.dataset.shape;
+                shapesDropdown.classList.remove('show');
+                updateToolButtons();
+            });
+        });
+
+        filledCheckbox.addEventListener('change', (e) => {
+            filled = e.target.checked;
+        });
+
+        colorPicker.addEventListener('input', (e) => {
+            currentColor = e.target.value;
+        });
+
+        lineWidthRange.addEventListener('input', (e) => {
+            lineWidth = parseInt(e.target.value);
+        });
+
+        undoBtn.addEventListener('click', undo);
+        redoBtn.addEventListener('click', redo);
+        clearBtn.addEventListener('click', clearCanvas);
+        saveBtn.addEventListener('click', saveAsImage);
+
+        // Cerrar el dropdown si se hace clic fuera
+        document.addEventListener('click', (e) => {
+            if (!shapesDropdown.contains(e.target) && e.target !== shapesBtn) {
+                shapesDropdown.classList.remove('show');
+            }
+        });
+
+        // --- Listeners del Canvas ---
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseleave', stopDrawing); // Detener dibujo si el ratón sale del canvas
+
+        canvas.addEventListener('touchstart', startDrawing);
+        canvas.addEventListener('touchmove', draw);
+        canvas.addEventListener('touchend', stopDrawing);
+
+        updateUndoRedoButtons(); // Estado inicial de los botones
+        updateToolButtons(); // Estado inicial de los botones de herramienta
+    </script>
+</body>
+</html>
